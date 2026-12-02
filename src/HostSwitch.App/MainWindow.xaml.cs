@@ -740,6 +740,8 @@ public partial class MainWindow : Window
                 ViewboxUnits = System.Windows.Media.BrushMappingMode.Absolute,
                 Viewbox = new Rect(0, 0, el.ActualWidth, el.ActualHeight),
                 Stretch = System.Windows.Media.Stretch.None,
+                AlignmentX = System.Windows.Media.AlignmentX.Left,
+                AlignmentY = System.Windows.Media.AlignmentY.Top,
             };
             dc.DrawRectangle(brush, null, new Rect(m.Left, m.Top, el.ActualWidth, el.ActualHeight));
         }
