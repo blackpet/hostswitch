@@ -726,15 +726,14 @@ public partial class MainWindow : Window
     {
         if (w.Content is not FrameworkElement el) return;
         el.UpdateLayout();
-        var (width, height) = (w.ActualWidth, w.ActualHeight);
+        var (width, height) = (el.ActualWidth, el.ActualHeight);
         const double scale = 1.5;
         var bg = w.TryFindResource("SolidBackgroundFillColorBaseBrush") as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.White;
         var dv = new System.Windows.Media.DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
             dc.DrawRectangle(bg, null, new Rect(0, 0, width, height));
-            var origin = el.TranslatePoint(new Point(0, 0), w);
-            dc.DrawRectangle(new System.Windows.Media.VisualBrush(el), null, new Rect(origin, new Size(el.ActualWidth, el.ActualHeight)));
+            dc.DrawRectangle(new System.Windows.Media.VisualBrush(el), null, new Rect(0, 0, width, height));
         }
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
         bmp.Render(dv);
