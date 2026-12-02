@@ -1,0 +1,109 @@
+using HostSwitch.Core;
+using static HostSwitch.Core.Tests.H;
+
+namespace HostSwitch.Core.Tests;
+
+public class ValidationAndConflictTests
+{
+    [Theory]
+    [InlineData("10.150.108.31", "10.150.108.31")]
+    [InlineData(" 0.0.0.0 ", "0.0.0.0")]
+    [InlineData("::1", "::1")]
+    [InlineData("FE80:0000::0001", "fe80::1")]
+    public void Valid_IPs_are_normalised(string input, string expected)
+    {
+        Assert.True(HostValidation.TryNormalizeIp(input, out var n, out _));
+        Assert.Equal(expected, n);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("10.150.108")]
+    [InlineData("256.1.1.1")]
+    [InlineData("010.1.1.1")]
+    [InlineData("1")]
+    [InlineData("ms.intobe.kr")]
+    [InlineData("fe80::1%eth0")]
+    [InlineData("1.2.3.4.5")]
+    public void Invalid_IPs_are_refused_with_a_message(string input)
+    {
+        Assert.False(HostValidation.TryNormalizeIp(input, out _, out var err));
+        Assert.NotEmpty(err);
+    }
+
+    [Theory]
+    [InlineData("MS.Intobe.KR", "ms.intobe.kr")]
+    [InlineData("ms-api.intobe.kr.", "ms-api.intobe.kr")]
+    [InlineData("intranet", "intranet")]
+    [InlineData("1st.example", "1st.example")]
+    public void Valid_names_are_normalised(string input, string expected)
+    {
+        Assert.True(HostValidation.TryNormalizeName(input, out var n, out _));
+        Assert.Equal(expected, n);
+    }
+
+    [Theory]
+    [InlineData("*.intobe.kr")]
+    [InlineData("https://ms.intobe.kr")]
+    [InlineData("-bad.kr")]
+    [InlineData("bad-.kr")]
+    [InlineData("a..b")]
+    [InlineData("under_score.kr")]
+    [InlineData("한글.kr")]
+    public void Invalid_names_are_refused_with_a_message(string input)
+    {
+        Assert.False(HostValidation.TryNormalizeName(input, out _, out var err));
+        Assert.NotEmpty(err);
+    }
+
+    [Fact]
+    public void A_63_char_label_is_fine_and_64_is_not()
+    {
+        Assert.True(HostValidation.TryNormalizeName(new string('a', 63) + ".kr", out _, out _));
+        Assert.False(HostValidation.TryNormalizeName(new string('a', 64) + ".kr", out _, out _));
+    }
+
+    [Fact]
+    public void Normalize_splits_names_on_spaces_and_commas_and_drops_repeats()
+    {
+        var e = HostValidation.Normalize(new HostEntry { Ip = "1.2.3.4", Names = ["A.kr, b.kr", "a.kr"] });
+        Assert.Equal(["a.kr", "b.kr"], e.Names);
+        Assert.Throws<HostSwitchException>(() => HostValidation.Normalize(new HostEntry { Ip = "1.2.3.4", Names = [" "] }));
+    }
+
+    [Fact]
+    public void Renderer_writes_only_enabled_entries_one_name_per_line_and_no_comment_lines()
+    {
+        var lines = HostsRenderer.Render([E("1.1.1.1", "a.kr b.kr"), E("2.2.2.2", "c.kr", on: false)]);
+        Assert.Equal(["1.1.1.1\ta.kr", "1.1.1.1\tb.kr"], lines);
+    }
+
+    [Fact]
+    public void The_same_name_in_two_enabled_entries_is_reported_but_not_when_one_is_off()
+    {
+        var a = E("1.1.1.1", "ms.intobe.kr", group: "11층");
+        var b = E("2.2.2.2", "ms.intobe.kr", group: "외부");
+        var clash = Assert.Single(Conflicts.DuplicateEnabledNames([a, b]));
+        Assert.Equal("ms.intobe.kr", clash.Name);
+        Assert.Equal(2, clash.Where.Count);
+        b.Enabled = false;
+        Assert.Empty(Conflicts.DuplicateEnabledNames([a, b]));
+    }
+
+    [Fact]
+    public void A_name_also_present_outside_the_block_is_reported()
+    {
+        var doc = HostsDocument.Parse(B("10.0.0.1 ms.intobe.kr\r\n#1.1.1.1 ms-api.intobe.kr\r\n"));
+        var hit = Assert.Single(Conflicts.OutsideClashes(doc, [E("1.1.1.1", "ms.intobe.kr ms-api.intobe.kr")]));
+        Assert.Equal(1, hit.LineNumber);
+    }
+
+    [Fact]
+    public void Import_candidates_skip_localhost_and_unparseable_lines_and_come_in_off()
+    {
+        var doc = HostsDocument.Parse(B("127.0.0.1 localhost\r\n::1 localhost\r\nfoo bar.kr\r\n10.0.0.1 a.kr b.kr\r\n"));
+        var c = Assert.Single(Conflicts.ImportCandidates(doc));
+        Assert.Equal(("10.0.0.1", false), (c.Ip, c.Enabled));
+        Assert.Equal(["a.kr", "b.kr"], c.Names);
+    }
+}

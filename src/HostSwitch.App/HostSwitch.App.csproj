@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 트레이 아이콘(NotifyIcon)만 Windows Forms에서 빌린다 -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Mac · Linux에서도 빌드되게 -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>HostSwitch</AssemblyName>
+    <RootNamespace>HostSwitch.App</RootNamespace>
+    <!-- ThemeMode(Windows 라이트/다크 따르기)는 .NET 10에서 아직 '실험' 표시 -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 연기 시험(smoke 모드)이 읽는 견본. exe 옆에 함께 놓인다. -->
+    <None Include="..\..\samples\sample-11f-meristem.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HostSwitch.Core\HostSwitch.Core.csproj" />
+  </ItemGroup>
+</Project>

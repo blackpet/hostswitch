@@ -1,0 +1,9 @@
+{
+  "kind": "hostswitch",
+  "format": 1,
+  "entries": [
+    { "ip": "10.150.108.31", "names": ["ms.intobe.kr"], "group": "11층 meristem", "memo": "", "enabled": false },
+    { "ip": "10.150.108.31", "names": ["ms-api.intobe.kr"], "group": "11층 meristem", "memo": "", "enabled": false },
+    { "ip": "10.150.108.31", "names": ["ms-mockup.intobe.kr"], "group": "11층 meristem", "memo": "", "enabled": false }
+  ]
+}

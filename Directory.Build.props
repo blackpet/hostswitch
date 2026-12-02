@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType>embedded</DebugType>
+    <Version>1.0.0</Version>
+    <Company>HostSwitch</Company>
+    <Product>HostSwitch</Product>
+  </PropertyGroup>
+</Project>

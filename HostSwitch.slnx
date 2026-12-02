@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HostSwitch.Core/HostSwitch.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HostSwitch.Core.Tests/HostSwitch.Core.Tests.csproj" />
+  </Folder>
+</Solution>

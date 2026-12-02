@@ -1,0 +1,68 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 단위 시험
+        run: dotnet test tests/HostSwitch.Core.Tests -c Release
+
+      - name: 단일 exe 만들기
+        run: dotnet publish src/HostSwitch.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o artifacts/publish
+
+      - name: 연기 시험 (진짜 창을 띄워 임시 hosts에 가져오기 · 켜기 · 끄기)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'smoke'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Set-Content -Path (Join-Path $dir 'hosts') -Value '127.0.0.1 localhost'
+          $p = Start-Process -FilePath artifacts/publish/HostSwitch.exe -ArgumentList '--smoke', $dir -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'smoke: 3분 안에 끝나지 않음' }
+          Write-Host "exit: $($p.ExitCode)"
+          Get-ChildItem $dir -Recurse | Select-Object FullName, Length | Format-Table | Out-String | Write-Host
+          if (Test-Path (Join-Path $dir 'smoke-error.txt')) { Get-Content (Join-Path $dir 'smoke-error.txt') }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path (Join-Path $dir 'smoke-ok.txt'))) { throw "smoke 실패 (exit $($p.ExitCode))" }
+          Get-Content (Join-Path $dir 'smoke-ok.txt')
+          Get-Content (Join-Path $dir 'hosts')
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HostSwitch
+          path: |
+            artifacts/publish/HostSwitch.exe
+            samples/sample-11f-meristem.json
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: HostSwitch
+          path: dist
+      - name: Release에 exe · 견본 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find dist -type f
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "HostSwitch ${GITHUB_REF_NAME}" \
+            --notes "HostSwitch.exe 하나만 받아 실행하면 됩니다(설치 없음, 실행할 때 관리자 권한 확인 한 번). 11층 meristem 견본: sample-11f-meristem.json → 앱의 [가져오기…]." \
+            dist/artifacts/publish/HostSwitch.exe dist/samples/sample-11f-meristem.json
