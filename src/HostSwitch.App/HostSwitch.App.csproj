@@ -20,7 +20,7 @@
 
   <ItemGroup>
     <!-- 연기 시험(smoke 모드)이 읽는 견본. exe 옆에 함께 놓인다. -->
-    <None Include="..\..\samples\sample-11f-meristem.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="false" />
+    <None Include="..\..\samples\sample-dev-servers.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="false" />
   </ItemGroup>
 
   <ItemGroup>

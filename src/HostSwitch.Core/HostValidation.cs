@@ -28,7 +28,7 @@ public static partial class HostValidation
             return true;
         }
         var m = Ipv4().Match(s);
-        if (!m.Success) { error = $"'{s}'은(는) 올바른 IP가 아닙니다. 예: 10.150.108.31"; return false; }
+        if (!m.Success) { error = $"'{s}'은(는) 올바른 IP가 아닙니다. 예: 192.0.2.10"; return false; }
         for (var i = 1; i <= 4; i++)
         {
             var part = m.Groups[i].Value;
@@ -48,7 +48,7 @@ public static partial class HostValidation
         if (s.EndsWith('.')) s = s[..^1];
         if (s.Length == 0) { error = "이름을 적어 주세요."; return false; }
         if (s.Contains('*')) { error = $"'{s}': hosts 파일은 * 같은 와일드카드를 지원하지 않습니다. 이름을 하나씩 적어 주세요."; return false; }
-        if (s.Contains("://") || s.Contains('/')) { error = $"'{s}': 주소(https://…)가 아니라 이름만 적어 주세요. 예: ms.intobe.kr"; return false; }
+        if (s.Contains("://") || s.Contains('/')) { error = $"'{s}': 주소(https://…)가 아니라 이름만 적어 주세요. 예: app.example.test"; return false; }
         if (s.Length > 253) { error = $"'{s}': 이름이 너무 깁니다(253자까지)."; return false; }
         foreach (var label in s.Split('.'))
         {

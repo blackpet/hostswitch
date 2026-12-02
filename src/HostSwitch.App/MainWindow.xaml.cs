@@ -513,12 +513,12 @@ public partial class MainWindow : Window
 
     private async Task RunSmokeAsync()
     {
-        var sample = Path.Combine(AppContext.BaseDirectory, "sample-11f-meristem.json");
+        var sample = Path.Combine(AppContext.BaseDirectory, "sample-dev-servers.json");
         var incoming = HostSwitchJson.Parse(await File.ReadAllTextAsync(sample), "견본");
         await ImportAsync(incoming, "견본");
-        if (!File.ReadAllText(_svc.HostsPath).Contains("10.150.108.31\tms.intobe.kr")) throw new InvalidOperationException("smoke: 가져와 켠 줄이 hosts에 없음");
-        await ToggleGroupAsync("11층 meristem");
-        if (File.ReadAllText(_svc.HostsPath).Contains("ms.intobe.kr")) throw new InvalidOperationException("smoke: 묶음을 껐는데 hosts에 남음");
+        if (!File.ReadAllText(_svc.HostsPath).Contains("192.0.2.10\tapp.example.test")) throw new InvalidOperationException("smoke: 가져와 켠 줄이 hosts에 없음");
+        await ToggleGroupAsync("개발 서버");
+        if (File.ReadAllText(_svc.HostsPath).Contains("app.example.test")) throw new InvalidOperationException("smoke: 묶음을 껐는데 hosts에 남음");
         await CheckNamesAsync();
         File.WriteAllText(Path.Combine(_svc.DataDir, "..", "smoke-ok.txt"), StatusText.Text);
         Application.Current.Shutdown(0);

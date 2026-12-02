@@ -6,12 +6,12 @@
   <StackPanel Margin="16">
     <Label Content="_IP" Target="{Binding ElementName=IpBox}" Padding="0,0,0,4"/>
     <TextBox x:Name="IpBox" Margin="0,0,0,4"/>
-    <TextBlock Text="예: 10.150.108.31" Opacity="0.7" Margin="0,0,0,12"/>
+    <TextBlock Text="예: 192.0.2.10" Opacity="0.7" Margin="0,0,0,12"/>
 
     <Label Content="이름(_N) — 여러 개면 빈칸이나 줄바꿈으로 나눔" Target="{Binding ElementName=NamesBox}" Padding="0,0,0,4"/>
     <TextBox x:Name="NamesBox" AcceptsReturn="True" TextWrapping="Wrap" MinLines="2" MaxLines="6"
              VerticalScrollBarVisibility="Auto" Margin="0,0,0,4"/>
-    <TextBlock Text="예: ms.intobe.kr ms-api.intobe.kr" Opacity="0.7" Margin="0,0,0,12"/>
+    <TextBlock Text="예: app.example.test api.example.test" Opacity="0.7" Margin="0,0,0,12"/>
 
     <Label Content="묶음(_G) — 같이 켜고 끌 줄끼리 같은 이름" Target="{Binding ElementName=GroupBox}" Padding="0,0,0,4"/>
     <ComboBox x:Name="GroupBox" IsEditable="True" Margin="0,0,0,12"/>

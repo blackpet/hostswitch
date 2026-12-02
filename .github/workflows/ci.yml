@@ -45,7 +45,7 @@ jobs:
           name: HostSwitch
           path: |
             artifacts/publish/HostSwitch.exe
-            samples/sample-11f-meristem.json
+            samples/sample-dev-servers.json
 
   release:
     needs: build
@@ -64,5 +64,5 @@ jobs:
         run: |
           find dist -type f
           gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "HostSwitch ${GITHUB_REF_NAME}" \
-            --notes "HostSwitch.exe 하나만 받아 실행하면 됩니다(설치 없음, 실행할 때 관리자 권한 확인 한 번). 11층 meristem 견본: sample-11f-meristem.json → 앱의 [가져오기…]." \
-            dist/artifacts/publish/HostSwitch.exe dist/samples/sample-11f-meristem.json
+            --notes "HostSwitch.exe 하나만 받아 실행하면 됩니다(설치 없음, 실행할 때 관리자 권한 확인 한 번). 견본: sample-dev-servers.json → 앱의 [가져오기…]." \
+            dist/artifacts/publish/HostSwitch.exe dist/samples/sample-dev-servers.json

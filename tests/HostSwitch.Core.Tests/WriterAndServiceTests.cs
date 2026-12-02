@@ -23,11 +23,11 @@ public class WriterAndServiceTests
     public void Apply_writes_the_block_backs_up_the_old_file_and_saves_the_list()
     {
         var (fs, svc) = Setup();
-        var r = svc.Apply([E("10.150.108.31", "ms.intobe.kr", group: "11층 meristem")]);
+        var r = svc.Apply([E("192.0.2.10", "app.example.test", group: "개발 서버")]);
         Assert.Equal((WriteOutcome.Written, 1), (r.Outcome, r.LineCount));
-        Assert.Contains("10.150.108.31\tms.intobe.kr", S(fs.Files[Hosts]));
+        Assert.Contains("192.0.2.10\tapp.example.test", S(fs.Files[Hosts]));
         Assert.Equal(Orig, fs.Files[Backups(fs).Single()]);
-        Assert.Equal("ms.intobe.kr", Assert.Single(svc.LoadEntries()).Names.Single());
+        Assert.Equal("app.example.test", Assert.Single(svc.LoadEntries()).Names.Single());
         Assert.False(fs.Files.ContainsKey(Hosts + HostsWriter.TempSuffix));
     }
 

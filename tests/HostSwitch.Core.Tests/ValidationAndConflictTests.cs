@@ -6,7 +6,7 @@ namespace HostSwitch.Core.Tests;
 public class ValidationAndConflictTests
 {
     [Theory]
-    [InlineData("10.150.108.31", "10.150.108.31")]
+    [InlineData("192.0.2.10", "192.0.2.10")]
     [InlineData(" 0.0.0.0 ", "0.0.0.0")]
     [InlineData("::1", "::1")]
     [InlineData("FE80:0000::0001", "fe80::1")]
@@ -18,11 +18,11 @@ public class ValidationAndConflictTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("10.150.108")]
+    [InlineData("192.0.2")]
     [InlineData("256.1.1.1")]
     [InlineData("010.1.1.1")]
     [InlineData("1")]
-    [InlineData("ms.intobe.kr")]
+    [InlineData("app.example.test")]
     [InlineData("fe80::1%eth0")]
     [InlineData("1.2.3.4.5")]
     [InlineData("１０.０.０.１")] // 전각 숫자(한글 IME)
@@ -33,8 +33,8 @@ public class ValidationAndConflictTests
     }
 
     [Theory]
-    [InlineData("MS.Intobe.KR", "ms.intobe.kr")]
-    [InlineData("ms-api.intobe.kr.", "ms-api.intobe.kr")]
+    [InlineData("APP.Example.TEST", "app.example.test")]
+    [InlineData("api.example.test.", "api.example.test")]
     [InlineData("intranet", "intranet")]
     [InlineData("1st.example", "1st.example")]
     public void Valid_names_are_normalised(string input, string expected)
@@ -44,8 +44,8 @@ public class ValidationAndConflictTests
     }
 
     [Theory]
-    [InlineData("*.intobe.kr")]
-    [InlineData("https://ms.intobe.kr")]
+    [InlineData("*.example.test")]
+    [InlineData("https://app.example.test")]
     [InlineData("-bad.kr")]
     [InlineData("bad-.kr")]
     [InlineData("a..b")]
@@ -82,10 +82,10 @@ public class ValidationAndConflictTests
     [Fact]
     public void The_same_name_in_two_enabled_entries_is_reported_but_not_when_one_is_off()
     {
-        var a = E("1.1.1.1", "ms.intobe.kr", group: "11층");
-        var b = E("2.2.2.2", "ms.intobe.kr", group: "외부");
+        var a = E("1.1.1.1", "app.example.test", group: "사무실");
+        var b = E("2.2.2.2", "app.example.test", group: "외부");
         var clash = Assert.Single(Conflicts.DuplicateEnabledNames([a, b]));
-        Assert.Equal("ms.intobe.kr", clash.Name);
+        Assert.Equal("app.example.test", clash.Name);
         Assert.Equal(2, clash.Where.Count);
         b.Enabled = false;
         Assert.Empty(Conflicts.DuplicateEnabledNames([a, b]));
@@ -94,8 +94,8 @@ public class ValidationAndConflictTests
     [Fact]
     public void A_name_also_present_outside_the_block_is_reported()
     {
-        var doc = HostsDocument.Parse(B("10.0.0.1 ms.intobe.kr\r\n#1.1.1.1 ms-api.intobe.kr\r\n"));
-        var hit = Assert.Single(Conflicts.OutsideClashes(doc, [E("1.1.1.1", "ms.intobe.kr ms-api.intobe.kr")]));
+        var doc = HostsDocument.Parse(B("10.0.0.1 app.example.test\r\n#1.1.1.1 api.example.test\r\n"));
+        var hit = Assert.Single(Conflicts.OutsideClashes(doc, [E("1.1.1.1", "app.example.test api.example.test")]));
         Assert.Equal(1, hit.LineNumber);
     }
 

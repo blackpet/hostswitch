@@ -13,8 +13,8 @@ public class HostsDocumentTests
     {
         var doc = HostsDocument.Parse(B(Windows));
         Assert.Equal(BlockState.Absent, doc.State);
-        var text = S(doc.WithBlock(["10.150.108.31\tms.intobe.kr"]));
-        Assert.Equal(Windows + $"{Begin}\r\n10.150.108.31\tms.intobe.kr\r\n{End}\r\n", text);
+        var text = S(doc.WithBlock(["192.0.2.10\tapp.example.test"]));
+        Assert.Equal(Windows + $"{Begin}\r\n192.0.2.10\tapp.example.test\r\n{End}\r\n", text);
     }
 
     [Fact]

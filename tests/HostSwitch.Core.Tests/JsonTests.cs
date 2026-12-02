@@ -8,20 +8,20 @@ public class JsonTests
     [Fact]
     public void Export_then_import_round_trips_and_keeps_Korean_readable()
     {
-        var json = HostSwitchJson.Serialize([E("10.150.108.31", "ms.intobe.kr", group: "11층 meristem")]);
-        Assert.Contains("11층 meristem", json);
+        var json = HostSwitchJson.Serialize([E("192.0.2.10", "app.example.test", group: "개발 서버")]);
+        Assert.Contains("개발 서버", json);
         var back = Assert.Single(HostSwitchJson.Parse(json, "x"));
-        Assert.Equal(("10.150.108.31", "11층 meristem"), (back.Ip, back.Group));
+        Assert.Equal(("192.0.2.10", "개발 서버"), (back.Ip, back.Group));
     }
 
     [Fact]
     public void The_sample_file_in_the_repo_imports_as_three_entries_of_one_group()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "samples", "sample-11f-meristem.json");
+        var path = Path.Combine(AppContext.BaseDirectory, "samples", "sample-dev-servers.json");
         var entries = HostSwitchJson.Parse(File.ReadAllText(path), "견본");
         Assert.Equal(3, entries.Count);
-        Assert.All(entries, e => Assert.Equal(("10.150.108.31", "11층 meristem"), (e.Ip, e.Group)));
-        Assert.Equal(["ms.intobe.kr", "ms-api.intobe.kr", "ms-mockup.intobe.kr"], entries.Select(e => e.Names.Single()));
+        Assert.All(entries, e => Assert.Equal(("192.0.2.10", "개발 서버"), (e.Ip, e.Group)));
+        Assert.Equal(["app.example.test", "api.example.test", "admin.example.test"], entries.Select(e => e.Names.Single()));
     }
 
     [Theory]

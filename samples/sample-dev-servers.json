@@ -1,0 +1,9 @@
+{
+  "kind": "hostswitch",
+  "format": 1,
+  "entries": [
+    { "ip": "192.0.2.10", "names": ["app.example.test"], "group": "개발 서버", "memo": "", "enabled": false },
+    { "ip": "192.0.2.10", "names": ["api.example.test"], "group": "개발 서버", "memo": "", "enabled": false },
+    { "ip": "192.0.2.10", "names": ["admin.example.test"], "group": "개발 서버", "memo": "", "enabled": false }
+  ]
+}

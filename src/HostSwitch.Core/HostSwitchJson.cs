@@ -44,7 +44,7 @@ public static class HostSwitchJson
 
     /// <summary>
     /// 가져온 항목을 목록 끝에 붙인다. 같은 내용(IP · 이름 · 묶음)이 이미 있으면 건너뛴다.
-    /// 켜짐 여부는 파일 값을 따르지 않고 enable로 정한다(다른 층에서 만든 파일일 수 있다). null이면 항목 값 그대로.
+    /// 켜짐 여부는 파일 값을 따르지 않고 enable로 정한다(다른 환경에서 만든 파일일 수 있다). null이면 항목 값 그대로.
     /// </summary>
     public static (List<HostEntry> Merged, int Added, int Skipped) Merge(IReadOnlyList<HostEntry> current, IEnumerable<HostEntry> incoming, bool? enable)
     {
