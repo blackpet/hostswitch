@@ -21,6 +21,7 @@ internal sealed class FakeFs : IFileSystem
     public Func<string, string, Exception?> FailReplace = (_, _) => null;
     public Func<byte[], byte[]>? TamperAfterReplace;
     public HashSet<string> ReadOnly = [];
+    public HashSet<string> Links = [];
     public int Writes;
 
     public bool Exists(string path) => Files.ContainsKey(path);
@@ -46,4 +47,5 @@ internal sealed class FakeFs : IFileSystem
         return Files.Keys.Where(k => Path.GetDirectoryName(k) == directory && Path.GetFileName(k).StartsWith(prefix)).ToList();
     }
     public bool IsReadOnly(string path) => ReadOnly.Contains(path);
+    public bool IsReparsePoint(string path) => Links.Contains(path);
 }

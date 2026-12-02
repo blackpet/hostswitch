@@ -13,6 +13,8 @@ public interface IFileSystem
     void CreateDirectory(string path);
     IEnumerable<string> GetFiles(string directory, string pattern);
     bool IsReadOnly(string path);
+    /// <summary>심볼릭 링크 · 정션 같은 다시 가리키기 지점인지(폴더 · 파일 모두).</summary>
+    bool IsReparsePoint(string path);
 }
 
 public sealed class PhysicalFileSystem : IFileSystem
@@ -38,4 +40,6 @@ public sealed class PhysicalFileSystem : IFileSystem
     public IEnumerable<string> GetFiles(string directory, string pattern) =>
         Directory.Exists(directory) ? Directory.GetFiles(directory, pattern) : [];
     public bool IsReadOnly(string path) => File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly);
+    public bool IsReparsePoint(string path) =>
+        (File.Exists(path) || Directory.Exists(path)) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
 }

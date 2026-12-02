@@ -45,6 +45,25 @@ public static class Conflicts
         return result;
     }
 
+    /// <summary>설정 파일 없이 구역만 남아 있을 때(설정을 지웠거나 다른 계정에서 쓰던 경우) 구역 줄을 켜진 항목으로 되살린다.</summary>
+    public static List<HostEntry> BlockCandidates(HostsDocument doc)
+    {
+        var result = new List<HostEntry>();
+        foreach (var line in doc.BlockLines())
+        {
+            var parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 || !HostValidation.TryNormalizeIp(parts[0], out var ip, out _)) continue;
+            foreach (var raw in parts.Skip(1))
+            {
+                if (!HostValidation.TryNormalizeName(raw, out var name, out _)) continue;
+                var same = result.FirstOrDefault(e => e.Ip == ip);
+                if (same is null) result.Add(new HostEntry { Ip = ip, Names = [name], Group = "가져온 항목", Memo = "HostSwitch 구역에 있던 줄", Enabled = true });
+                else if (!same.Names.Contains(name)) same.Names.Add(name);
+            }
+        }
+        return result;
+    }
+
     private static string Describe(HostEntry e) =>
         $"{e.Ip}{(string.IsNullOrEmpty(e.Group) ? "" : $" ({e.Group})")}";
 }

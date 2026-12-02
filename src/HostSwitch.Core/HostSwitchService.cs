@@ -1,6 +1,6 @@
 namespace HostSwitch.Core;
 
-public sealed record ApplyResult(WriteOutcome Outcome, int LineCount, IReadOnlyList<NameClash> Duplicates, IReadOnlyList<HostLine> OutsideClashes);
+public sealed record ApplyResult(WriteOutcome Outcome, IReadOnlyList<HostEntry> Entries, int LineCount, IReadOnlyList<NameClash> Duplicates, IReadOnlyList<HostLine> OutsideClashes);
 
 /// <summary>설정 파일(정본)과 hosts 파일을 함께 다룬다. UI는 이것만 부른다.</summary>
 public sealed class HostSwitchService
@@ -23,16 +23,30 @@ public sealed class HostSwitchService
 
     public bool ConfigExists => _fs.Exists(ConfigPath);
 
-    public List<HostEntry> LoadEntries() =>
-        ConfigExists ? HostSwitchJson.Parse(System.Text.Encoding.UTF8.GetString(_fs.ReadAllBytes(ConfigPath)), "설정 파일") : [];
+    /// <exception cref="ConfigUnreadableException">파일을 열 수 없을 때(잠김 · 권한). 내용이 틀렸으면 HostSwitchException.</exception>
+    public List<HostEntry> LoadEntries()
+    {
+        if (!ConfigExists) return [];
+        byte[] bytes;
+        try { bytes = _fs.ReadAllBytes(ConfigPath); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ConfigUnreadableException($"설정 파일({ConfigPath})을 열지 못했습니다: {ex.Message}\n다른 프로그램(OneDrive · 백신 등)이 잡고 있지 않은지 확인한 뒤 다시 실행하세요.", ex);
+        }
+        return HostSwitchJson.Parse(System.Text.Encoding.UTF8.GetString(bytes), "설정 파일");
+    }
 
     public void SaveEntries(IEnumerable<HostEntry> entries)
     {
+        EnsureSafeDataDir();
         _fs.CreateDirectory(DataDir);
         var tmp = ConfigPath + ".tmp";
+        SafePaths.Ensure(_fs, tmp);
         _fs.WriteAllBytes(tmp, System.Text.Encoding.UTF8.GetBytes(HostSwitchJson.Serialize(entries)));
         _fs.Replace(tmp, ConfigPath);
     }
+
+    private void EnsureSafeDataDir() => SafePaths.Ensure(_fs, DataDir, ConfigPath, BackupDir);
 
     public HostsDocument ReadHosts() =>
         HostsDocument.Parse(_fs.Exists(HostsPath) ? _fs.ReadAllBytes(HostsPath) : []);
@@ -44,11 +58,26 @@ public sealed class HostSwitchService
     public ApplyResult Apply(IReadOnlyList<HostEntry> entries)
     {
         var normalized = entries.Select(HostValidation.Normalize).ToList();
+        EnsureSafeDataDir();
         var doc = ReadHosts();
         var lines = HostsRenderer.Render(normalized);
-        var outcome = _writer.Write(doc.OriginalBytes, doc.WithBlock(lines));
-        SaveEntries(normalized);
-        return new ApplyResult(outcome, lines.Count,
+        var updated = doc.WithBlock(lines);
+        var outcome = _writer.Write(doc.OriginalBytes, updated);
+        try { SaveEntries(normalized); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HostSwitchException)
+        {
+            // 설정이 정본이므로, 설정에 못 남긴 변경은 hosts에서도 되돌려 둘을 맞춘다.
+            var reverted = outcome == WriteOutcome.Unchanged;
+            if (!reverted)
+            {
+                try { _writer.Write(updated, doc.OriginalBytes); reverted = true; }
+                catch (HostSwitchException) { /* 아래 말로 알린다 */ }
+            }
+            throw new HostSwitchException(
+                $"설정 파일({ConfigPath})을 저장하지 못했습니다: {(ex as HostSwitchException)?.UserMessage ?? ex.Message}\n\n"
+                + (reverted ? "hosts도 바꾸기 전으로 되돌렸습니다." : $"hosts를 되돌리지 못했습니다. 백업 폴더({BackupDir})의 가장 최근 hosts-… 파일로 되돌리세요."), ex);
+        }
+        return new ApplyResult(outcome, normalized, lines.Count,
             Conflicts.DuplicateEnabledNames(normalized),
             Conflicts.OutsideClashes(doc, normalized.Where(e => e.Enabled)));
     }

@@ -53,11 +53,17 @@ public sealed class HostsWriter(IFileSystem fs, string hostsPath, string backupD
     {
         try
         {
+            SafePaths.Ensure(fs, backupDir);
             fs.CreateDirectory(backupDir);
-            var name = $"hosts-{_clock():yyyyMMdd-HHmmss-fff}";
-            fs.WriteAllBytes(Path.Combine(backupDir, name), current);
+            var path = Path.Combine(backupDir, $"hosts-{_clock():yyyyMMdd-HHmmss-fff}");
+            SafePaths.Ensure(fs, backupDir, path);
+            fs.WriteAllBytes(path, current);
             foreach (var old in fs.GetFiles(backupDir, "hosts-*").Order(StringComparer.Ordinal).SkipLast(keep))
                 TryDelete(old);
+        }
+        catch (HostSwitchException ex)
+        {
+            throw new HostsWriteException(WriteFailure.Other, ex.UserMessage + "\n\nhosts는 건드리지 않았습니다.", restored: true, ex);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

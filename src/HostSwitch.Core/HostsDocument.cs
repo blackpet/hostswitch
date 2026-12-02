@@ -65,6 +65,9 @@ public sealed class HostsDocument
             _ => (BlockState.Broken, $"끝 줄({ends[0] + 1}번째 줄)은 있는데 시작 줄(# >>> HostSwitch)이 없습니다."),
         };
         if (State == BlockState.Present) (_beginLine, _endLine) = (begins[0], ends[0]);
+        // UTF-16 파일에 깨진 글자가 있으면 글자로 바꿨다 되돌릴 때 바이트가 달라진다: 구역 밖을 지키려고 쓰지 않는다.
+        if (!HostsCodec.Encode(Encoding, Text).AsSpan().SequenceEqual(bytes))
+            (State, BrokenReason) = (BlockState.Broken, "hosts 파일 인코딩(UTF-16)에 깨진 글자가 있어, 다른 줄을 바꾸지 않고는 쓸 수 없습니다. 메모장으로 열어 다른 이름으로 저장 → 인코딩 'ANSI' 또는 'UTF-8'로 저장해 주세요.");
     }
 
     private static string Lines(List<int> idx) => string.Join(", ", idx.Select(i => $"{i + 1}번째 줄"));

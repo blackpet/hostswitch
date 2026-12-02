@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private bool _busy;
     private bool _blockBroken;
     private Tray? _tray;
-    private bool _exiting;
+    private bool _closeWhenIdle;
 
     public MainWindow(HostSwitchService svc, bool smoke)
     {
@@ -45,6 +45,13 @@ public partial class MainWindow : Window
     {
         var firstRun = !_svc.ConfigExists;
         try { _entries = _svc.LoadEntries(); }
+        catch (ConfigUnreadableException ex)
+        {
+            // 열 수 없는 것이지 틀린 것이 아니다: 빈 목록으로 시작해 덮어쓰지 않도록 끝낸다.
+            ShowError(ex.UserMessage);
+            Close();
+            return;
+        }
         catch (HostSwitchException ex)
         {
             var moved = _svc.ConfigPath + $".broken-{DateTime.Now:yyyyMMdd-HHmmss}";
@@ -55,7 +62,7 @@ public partial class MainWindow : Window
 
         if (!_smoke)
         {
-            _tray = new Tray(ShowFromTray, name => Dispatcher.InvokeAsync(() => ToggleGroupAsync(name)), () => { _exiting = true; Close(); });
+            _tray = new Tray(ShowFromTray, ToggleGroupFromTray, Close);
         }
         Rebuild();
         var doc = RefreshHostsState();
@@ -64,24 +71,34 @@ public partial class MainWindow : Window
         {
             if (firstRun)
             {
-                var candidates = Conflicts.ImportCandidates(doc);
+                // 구역 밖 줄은 꺼진 채로, 설정 없이 남은 구역 줄은 지금처럼 켜진 채로.
+                var candidates = Conflicts.BlockCandidates(doc).Concat(Conflicts.ImportCandidates(doc)).ToList();
                 if (candidates.Count > 0 && !_smoke)
                 {
-                    var list = string.Join("\n", candidates.Take(10).Select(c => $"  {c.Ip}  {string.Join(" ", c.Names)}"))
+                    var list = string.Join("\n", candidates.Take(10).Select(c => $"  {c.Ip}  {string.Join(" ", c.Names)}{(c.Enabled ? "  (HostSwitch 구역 — 켜진 채로)" : "")}"))
                         + (candidates.Count > 10 ? $"\n  … 외 {candidates.Count - 10}줄" : "");
                     if (Ask($"hosts 파일에 이미 적혀 있는 줄이 {candidates.Count}개 있습니다.\n\n{list}\n\n"
-                        + "이 줄들을 앱 목록으로 가져올까요? (꺼진 채로 들어옵니다)\n\n"
+                        + "이 줄들을 앱 목록으로 가져올까요? (구역 밖 줄은 꺼진 채로 들어옵니다)\n\n"
                         + "원래 줄은 지우지 않고 그대로 둡니다. 앱으로 켜고 끄려면 나중에 [도구] → [hosts 열어 보기]에서 "
                         + "원래 줄 앞에 #을 붙여 주세요.") == MessageBoxResult.Yes)
                     {
-                        await CommitAsync(HostSwitchJson.Merge(_entries, candidates, enable: false).Merged, "hosts에 있던 줄을 가져왔습니다");
+                        await CommitAsync(HostSwitchJson.Merge(_entries, candidates, enable: null).Merged, "hosts에 있던 줄을 가져왔습니다");
                     }
                 }
             }
-            else if (NeedsSync(doc))
+            else if (NeedsSync(doc) && !_smoke)
             {
-                // 설정 파일이 정본: hosts 구역이 목록과 다르면(누가 손으로 고쳤거나 다른 PC 설정) 목록대로 맞춘다.
-                await CommitAsync(_entries, "hosts 구역이 목록과 달라 목록대로 다시 맞췄습니다");
+                // 설정 파일이 정본이지만, 설정 파일은 관리자 권한 없이도 고칠 수 있는 곳(%APPDATA%)에 있다.
+                // 그래서 관리자 권한으로 hosts에 쓰기 전에 무엇이 바뀌는지 보여 주고 묻는다.
+                var want = HostsRenderer.Render(_entries);
+                var have = doc.BlockLines();
+                var add = want.Except(have).Take(10).Select(l => "  + " + l.Replace('\t', ' '));
+                var drop = have.Except(want).Take(10).Select(l => "  − " + l.Replace('\t', ' '));
+                var diff = string.Join("\n", add.Concat(drop));
+                if (Ask("hosts 파일의 HostSwitch 구역이 앱 목록과 다릅니다(구역을 손으로 고쳤거나 빼 둔 경우).\n\n"
+                    + (diff.Length > 0 ? diff : "  (줄 순서만 다름)")
+                    + "\n\n목록대로 hosts를 맞출까요?\n[아니요]를 누르면 hosts는 그대로 두고, 다음에 목록을 바꿀 때 맞춥니다.") == MessageBoxResult.Yes)
+                    await CommitAsync(_entries, "hosts 구역을 목록대로 다시 맞췄습니다");
             }
         }
 
@@ -107,7 +124,7 @@ public partial class MainWindow : Window
         try
         {
             var result = await Task.Run(() => _svc.Apply(next));
-            _entries = _svc.LoadEntries();
+            _entries = [.. result.Entries];
             var flush = result.Outcome == WriteOutcome.Written ? await Task.Run(DnsCache.Flush) : null;
             var msg = new StringBuilder($"{DateTime.Now:HH:mm:ss}  {what}. ");
             msg.Append(result.Outcome == WriteOutcome.Written
@@ -120,9 +137,9 @@ public partial class MainWindow : Window
             _checks.Clear();
             return true;
         }
-        catch (HostSwitchException ex)
+        catch (Exception ex) when (ex is HostSwitchException or IOException or UnauthorizedAccessException)
         {
-            ShowError(ex.UserMessage);
+            ShowError((ex as HostSwitchException)?.UserMessage ?? "반영하지 못했습니다: " + ex.Message);
             SetStatus($"{DateTime.Now:HH:mm:ss}  반영하지 못했습니다. 목록은 바꾸기 전 그대로입니다.");
             return false;
         }
@@ -141,6 +158,7 @@ public partial class MainWindow : Window
         _busy = busy;
         Root.IsEnabled = !busy;
         Cursor = busy ? Cursors.Wait : null;
+        if (!busy && _closeWhenIdle) Dispatcher.BeginInvoke(Close);
     }
 
     // ───────────── 화면 ─────────────
@@ -231,6 +249,9 @@ public partial class MainWindow : Window
         await CommitAsync(next, $"{string.Join(" ", target.Names)} {(target.Enabled ? "켬" : "끔")}");
     }
 
+    // 트레이 메뉴 클릭은 UI 스레드에서 온다. async void라 예외도 전역 처리로 간다.
+    private async void ToggleGroupFromTray(string name) => await ToggleGroupAsync(name);
+
     private async void Group_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is GroupRow g) await ToggleGroupAsync(g.Name);
@@ -251,6 +272,7 @@ public partial class MainWindow : Window
 
     private async void Add_Click(object sender, RoutedEventArgs e)
     {
+        if (_busy) return; // Ctrl+N은 창이 잠겨 있어도 들어온다
         var dlg = new EntryDialog(null, Groups().Select(g => g.Name), Selected?.Group) { Owner = this };
         if (dlg.ShowDialog() != true || dlg.Result is null) return;
         var next = CloneEntries();
@@ -419,14 +441,17 @@ public partial class MainWindow : Window
         ToolsBtn.ContextMenu.IsOpen = true;
     }
 
-    private void OpenHosts_Click(object sender, RoutedEventArgs e) => Launch("notepad.exe", _svc.HostsPath);
-    private void OpenBackups_Click(object sender, RoutedEventArgs e) { Directory.CreateDirectory(_svc.BackupDir); Launch("explorer.exe", _svc.BackupDir); }
-    private void OpenData_Click(object sender, RoutedEventArgs e) { Directory.CreateDirectory(_svc.DataDir); Launch("explorer.exe", _svc.DataDir); }
+    private void OpenHosts_Click(object sender, RoutedEventArgs e) => Launch(Path.Combine(Environment.SystemDirectory, "notepad.exe"), _svc.HostsPath);
+    private void OpenBackups_Click(object sender, RoutedEventArgs e) { Directory.CreateDirectory(_svc.BackupDir); Launch(Explorer, _svc.BackupDir); }
+    private void OpenData_Click(object sender, RoutedEventArgs e) { Directory.CreateDirectory(_svc.DataDir); Launch(Explorer, _svc.DataDir); }
+
+    // 관리자 권한으로 돌므로 실행 파일은 늘 전체 경로로(현재 폴더 · PATH의 가짜를 피함).
+    private static string Explorer => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 
     private void Launch(string exe, string arg)
     {
         try { Process.Start(new ProcessStartInfo(exe) { ArgumentList = { arg }, UseShellExecute = false }); }
-        catch (Exception ex) { ShowError($"{exe}를 열지 못했습니다: {ex.Message}"); }
+        catch (Exception ex) { ShowError($"{Path.GetFileName(exe)}를 열지 못했습니다: {ex.Message}"); }
     }
 
     private async void RemoveBlock_Click(object sender, RoutedEventArgs e)
@@ -440,12 +465,16 @@ public partial class MainWindow : Window
             var off = CloneEntries();
             off.ForEach(x => x.Enabled = false);
             var outcome = await Task.Run(() => _svc.RemoveBlock());
-            _svc.SaveEntries(off);
+            await Task.Run(() => _svc.SaveEntries(off));
             _entries = off;
             if (outcome == WriteOutcome.Written) await Task.Run(DnsCache.Flush);
             SetStatus($"{DateTime.Now:HH:mm:ss}  hosts에서 HostSwitch 구역을 뺐습니다. 모든 줄이 꺼졌습니다.");
         }
-        catch (HostSwitchException ex) { ShowError(ex.UserMessage); }
+        catch (Exception ex) when (ex is HostSwitchException or IOException or UnauthorizedAccessException)
+        {
+            ShowError(((ex as HostSwitchException)?.UserMessage ?? ex.Message)
+                + "\n\n(목록을 저장하지 못했다면, 다음에 켤 때 앱이 hosts 구역을 다시 만들지 묻습니다.)");
+        }
         finally { Rebuild(); RefreshHostsState(); SetBusy(false); }
     }
 
@@ -461,7 +490,13 @@ public partial class MainWindow : Window
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_busy && !_exiting) e.Cancel = true; // 쓰는 도중에는 닫지 않는다
+        if (_busy)
+        {
+            // 쓰는 도중(트레이 '끝내기' 포함)에는 닫지 않고, 끝나면 닫는다.
+            e.Cancel = true;
+            _closeWhenIdle = true;
+            SetStatus("hosts에 쓰는 중입니다. 끝나면 닫습니다…");
+        }
     }
 
     private static T? FindParent<T>(DependencyObject d) where T : DependencyObject

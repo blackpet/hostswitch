@@ -6,7 +6,7 @@ namespace HostSwitch.Core;
 
 public static partial class HostValidation
 {
-    [GeneratedRegex(@"^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$")]
+    [GeneratedRegex(@"^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$")] // \d는 전각 숫자도 받으므로 쓰지 않는다
     private static partial Regex Ipv4();
 
     [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")]

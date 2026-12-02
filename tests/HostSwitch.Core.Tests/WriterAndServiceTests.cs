@@ -69,6 +69,45 @@ public class WriterAndServiceTests
     }
 
     [Fact]
+    public void When_the_list_cannot_be_saved_hosts_is_put_back_so_the_two_never_disagree()
+    {
+        var (fs, svc) = Setup();
+        svc.Apply([E("1.2.3.4", "a.kr")]);
+        var before = fs.Files[Hosts];
+        fs.FailReplace = (src, _) => src.EndsWith("config.json.tmp") ? new IOException("locked by OneDrive") : null;
+        var ex = Assert.Throws<HostSwitchException>(() => svc.Apply([E("9.9.9.9", "b.kr")]));
+        Assert.Contains("되돌렸습니다", ex.UserMessage);
+        Assert.Equal(before, fs.Files[Hosts]);
+        Assert.Equal("a.kr", svc.LoadEntries().Single().Names.Single());
+    }
+
+    [Fact]
+    public void An_unreadable_config_is_reported_as_such_not_as_an_empty_list()
+    {
+        var (fs, svc) = Setup();
+        svc.Apply([E("1.2.3.4", "a.kr")]);
+        var real = fs.Files[svc.ConfigPath];
+        fs.Files.Remove(svc.ConfigPath);
+        var locked = new LockedFs(fs, svc.ConfigPath);
+        var svc2 = new HostSwitchService(locked, Hosts, Data);
+        fs.Files[svc.ConfigPath] = real;
+        Assert.Throws<ConfigUnreadableException>(() => svc2.LoadEntries());
+    }
+
+    private sealed class LockedFs(FakeFs inner, string locked) : IFileSystem
+    {
+        public bool Exists(string p) => inner.Exists(p);
+        public byte[] ReadAllBytes(string p) => p == locked ? throw new IOException("locked") : inner.ReadAllBytes(p);
+        public void WriteAllBytes(string p, byte[] b) => inner.WriteAllBytes(p, b);
+        public void Replace(string s, string d) => inner.Replace(s, d);
+        public void Delete(string p) => inner.Delete(p);
+        public void CreateDirectory(string p) => inner.CreateDirectory(p);
+        public IEnumerable<string> GetFiles(string d, string pat) => inner.GetFiles(d, pat);
+        public bool IsReadOnly(string p) => inner.IsReadOnly(p);
+        public bool IsReparsePoint(string p) => inner.IsReparsePoint(p);
+    }
+
+    [Fact]
     public void A_denied_temp_write_is_reported_as_access_denied()
     {
         var (fs, svc) = Setup();
@@ -120,6 +159,20 @@ public class WriterAndServiceTests
         fs.ReadOnly.Add(Hosts);
         var ex = Assert.Throws<HostsWriteException>(() => svc.Apply([E("1.2.3.4", "a.kr")]));
         Assert.Equal(WriteFailure.ReadOnly, ex.Kind);
+        Assert.Equal(Orig, fs.Files[Hosts]);
+        Assert.Empty(Backups(fs));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("backup")]
+    [InlineData("config.json")]
+    public void A_settings_or_backup_path_that_is_a_link_stops_the_elevated_write(string under)
+    {
+        var (fs, svc) = Setup();
+        fs.Links.Add(under.Length == 0 ? Data : Path.Combine(Data, under));
+        var ex = Assert.ThrowsAny<HostSwitchException>(() => svc.Apply([E("1.2.3.4", "a.kr")]));
+        Assert.Contains("링크", ex.UserMessage);
         Assert.Equal(Orig, fs.Files[Hosts]);
         Assert.Empty(Backups(fs));
     }

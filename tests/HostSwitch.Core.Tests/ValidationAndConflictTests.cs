@@ -25,6 +25,7 @@ public class ValidationAndConflictTests
     [InlineData("ms.intobe.kr")]
     [InlineData("fe80::1%eth0")]
     [InlineData("1.2.3.4.5")]
+    [InlineData("１０.０.０.１")] // 전각 숫자(한글 IME)
     public void Invalid_IPs_are_refused_with_a_message(string input)
     {
         Assert.False(HostValidation.TryNormalizeIp(input, out _, out var err));
@@ -96,6 +97,16 @@ public class ValidationAndConflictTests
         var doc = HostsDocument.Parse(B("10.0.0.1 ms.intobe.kr\r\n#1.1.1.1 ms-api.intobe.kr\r\n"));
         var hit = Assert.Single(Conflicts.OutsideClashes(doc, [E("1.1.1.1", "ms.intobe.kr ms-api.intobe.kr")]));
         Assert.Equal(1, hit.LineNumber);
+    }
+
+    [Fact]
+    public void Block_lines_left_without_a_config_come_back_as_enabled_entries_one_per_IP()
+    {
+        var doc = HostsDocument.Parse(B($"{Begin}\r\n10.1.1.1\ta.kr\r\n10.1.1.1\tb.kr\r\n10.2.2.2\tc.kr\r\n{End}\r\n"));
+        var c = Conflicts.BlockCandidates(doc);
+        Assert.Equal(["10.1.1.1", "10.2.2.2"], c.Select(e => e.Ip));
+        Assert.Equal(["a.kr", "b.kr"], c[0].Names);
+        Assert.All(c, e => Assert.True(e.Enabled));
     }
 
     [Fact]

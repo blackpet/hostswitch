@@ -94,6 +94,16 @@ public class HostsDocumentTests
     }
 
     [Fact]
+    public void A_UTF16_file_that_would_not_round_trip_is_treated_as_broken()
+    {
+        // 짝 없는 서로게이트(0xD800) — 글자로 바꾸면 U+FFFD가 되어 바이트가 달라진다
+        var bad = new byte[] { 0xFF, 0xFE, 0x61, 0x00, 0x00, 0xD8, 0x0D, 0x00, 0x0A, 0x00 };
+        var doc = HostsDocument.Parse(bad);
+        Assert.Equal(BlockState.Broken, doc.State);
+        Assert.Throws<HostsBlockBrokenException>(() => doc.WithBlock([]));
+    }
+
+    [Fact]
     public void Non_UTF8_bytes_outside_the_block_such_as_CP949_Korean_are_kept_byte_for_byte()
     {
         // "# 사내" 를 CP949로 쓴 바이트(UTF-8로는 깨진 글자)
