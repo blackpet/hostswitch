@@ -29,7 +29,7 @@ jobs:
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'smoke'
           New-Item -ItemType Directory -Force $dir | Out-Null
-          Set-Content -Path (Join-Path $dir 'hosts') -Value '127.0.0.1 localhost'
+          Set-Content -Path (Join-Path $dir 'hosts') -Value @('# 연기 시험용 원래 hosts', '127.0.0.1 localhost', '192.168.0.10 nas.home.test', '# 10.0.0.9 old.example.test', '10.0.0.2 printer.office.test')
           $p = Start-Process -FilePath artifacts/publish/HostSwitch.exe -ArgumentList '--smoke', $dir -PassThru
           $null = $p.Handle
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'smoke: 3분 안에 끝나지 않음' }
@@ -39,6 +39,14 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Test-Path (Join-Path $dir 'smoke-ok.txt'))) { throw "smoke 실패 (exit $($p.ExitCode))" }
           Get-Content (Join-Path $dir 'smoke-ok.txt')
           Get-Content (Join-Path $dir 'hosts')
+
+      - name: 화면 캡처 올리기
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/smoke/*.png
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:

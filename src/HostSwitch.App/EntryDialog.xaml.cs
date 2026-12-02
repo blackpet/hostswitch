@@ -14,6 +14,7 @@ public partial class EntryDialog : Window
         InitializeComponent();
         _source = existing?.Clone() ?? new HostEntry { Enabled = true, Group = defaultGroup ?? "" };
         Title = existing is null ? "줄 추가" : "줄 고치기";
+        Heading.Text = Title;
         IpBox.Text = _source.Ip;
         NamesBox.Text = string.Join(" ", _source.Names);
         GroupBox.ItemsSource = groups;
@@ -39,7 +40,7 @@ public partial class EntryDialog : Window
         catch (HostSwitchException ex)
         {
             ErrorText.Text = ex.UserMessage;
-            ErrorText.Visibility = Visibility.Visible;
+            ErrorBox.Visibility = Visibility.Visible;
         }
     }
 }

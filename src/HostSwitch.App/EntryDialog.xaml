@@ -1,32 +1,85 @@
 <Window x:Class="HostSwitch.App.EntryDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="줄 추가" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        Title="줄 추가" Width="480" SizeToContent="Height" ResizeMode="NoResize" FontSize="13"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="16">
-    <Label Content="_IP" Target="{Binding ElementName=IpBox}" Padding="0,0,0,4"/>
-    <TextBox x:Name="IpBox" Margin="0,0,0,4"/>
-    <TextBlock Text="예: 192.0.2.10" Opacity="0.7" Margin="0,0,0,12"/>
+  <Window.Resources>
+    <Style x:Key="FieldLabel" TargetType="Label">
+      <Setter Property="Padding" Value="0,0,0,6"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="Margin" Value="0,6,0,16"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}"/>
+    </Style>
+  </Window.Resources>
+  <StackPanel>
+    <StackPanel Margin="24,20,24,4">
+      <TextBlock x:Name="Heading" Text="줄 추가" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,18"/>
 
-    <Label Content="이름(_N) — 여러 개면 빈칸이나 줄바꿈으로 나눔" Target="{Binding ElementName=NamesBox}" Padding="0,0,0,4"/>
-    <TextBox x:Name="NamesBox" AcceptsReturn="True" TextWrapping="Wrap" MinLines="2" MaxLines="6"
-             VerticalScrollBarVisibility="Auto" Margin="0,0,0,4"/>
-    <TextBlock Text="예: app.example.test api.example.test" Opacity="0.7" Margin="0,0,0,12"/>
+      <Label Content="_IP 주소" Target="{Binding ElementName=IpBox}" Style="{StaticResource FieldLabel}"/>
+      <TextBox x:Name="IpBox" FontFamily="{StaticResource MonoFont}"/>
+      <TextBlock Text="예: 192.0.2.10  ·  IPv6도 됩니다" Style="{StaticResource Hint}"/>
 
-    <Label Content="묶음(_G) — 같이 켜고 끌 줄끼리 같은 이름" Target="{Binding ElementName=GroupBox}" Padding="0,0,0,4"/>
-    <ComboBox x:Name="GroupBox" IsEditable="True" Margin="0,0,0,12"/>
+      <Label Content="이름(_N)" Target="{Binding ElementName=NamesBox}" Style="{StaticResource FieldLabel}"/>
+      <TextBox x:Name="NamesBox" AcceptsReturn="True" TextWrapping="Wrap" MinLines="2" MaxLines="6" VerticalScrollBarVisibility="Auto"/>
+      <TextBlock Text="여러 개면 빈칸이나 줄바꿈으로 나눕니다. 예: app.example.test api.example.test" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
 
-    <Label Content="메모(_M)" Target="{Binding ElementName=MemoBox}" Padding="0,0,0,4"/>
-    <TextBox x:Name="MemoBox" Margin="0,0,0,12"/>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="16"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <Label Content="묶음(_G)" Target="{Binding ElementName=GroupBox}" Style="{StaticResource FieldLabel}"/>
+          <ComboBox x:Name="GroupBox" IsEditable="True"/>
+          <TextBlock Text="같이 켜고 끌 줄끼리 같은 이름" Style="{StaticResource Hint}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <Label Content="메모(_M)" Target="{Binding ElementName=MemoBox}" Style="{StaticResource FieldLabel}"/>
+          <TextBox x:Name="MemoBox"/>
+          <TextBlock Text="나중에 알아보기 쉽게(선택)" Style="{StaticResource Hint}"/>
+        </StackPanel>
+      </Grid>
 
-    <CheckBox x:Name="EnabledBox" Content="켜기(_E) — 저장하면 바로 hosts에 반영" Margin="0,0,0,12"/>
+      <Border CornerRadius="6" Padding="14,12" Margin="0,0,0,16" BorderThickness="1"
+              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="켜기" FontWeight="SemiBold"/>
+            <TextBlock Text="저장하면 바로 hosts에 반영됩니다" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+          </StackPanel>
+          <CheckBox x:Name="EnabledBox" Grid.Column="1" Style="{StaticResource Switch}" AutomationProperties.Name="켜기"/>
+        </Grid>
+      </Border>
 
-    <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"
-               Foreground="{DynamicResource SystemFillColorCriticalBrush}" FontWeight="SemiBold"/>
-
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button Content="저장" IsDefault="True" MinWidth="88" Margin="0,0,8,0" Click="Save_Click"/>
-      <Button Content="취소" IsCancel="True" MinWidth="88"/>
+      <Border x:Name="ErrorBox" CornerRadius="6" Padding="12,10" Margin="0,0,0,16" Visibility="Collapsed" BorderThickness="1"
+              Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xEA39;" Foreground="{DynamicResource SystemFillColorCriticalBrush}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+          <TextBlock x:Name="ErrorText" TextWrapping="Wrap" MaxWidth="380"/>
+        </StackPanel>
+      </Border>
     </StackPanel>
+
+    <!-- 단추 줄 -->
+    <Border Padding="24,16" BorderThickness="0,1,0,0" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="8"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Button Content="저장" IsDefault="True" HorizontalAlignment="Stretch" Click="Save_Click" Style="{DynamicResource AccentButtonStyle}"/>
+        <Button Grid.Column="2" Content="취소" IsCancel="True" HorizontalAlignment="Stretch"/>
+      </Grid>
+    </Border>
   </StackPanel>
 </Window>
