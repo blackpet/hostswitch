@@ -15,6 +15,8 @@ public partial class App : Application
     {
         // Windows 설정의 라이트/다크를 따른다(Fluent 테마).
         ThemeMode = ThemeMode.System;
+        // Windows '애니메이션 효과'가 꺼져 있으면 스위치도 움직이지 않게.
+        Resources["SwitchTemplate"] = Resources[SystemParameters.ClientAreaAnimation ? "SwitchTemplateAnimated" : "SwitchTemplateStatic"];
         base.OnStartup(e);
 
         // --smoke <폴더>: CI가 창을 실제로 띄워 보는 시험. 진짜 hosts 대신 그 폴더의 hosts를 쓴다.
@@ -29,7 +31,7 @@ public partial class App : Application
                 Shutdown(1);
             };
             var svcSmoke = new HostSwitchService(new PhysicalFileSystem(), Path.Combine(smokeDir, "hosts"), Path.Combine(smokeDir, "data"));
-            var w = new MainWindow(svcSmoke, smoke: true);
+            var w = new MainWindow(svcSmoke, smokeDir);
             MainWindow = w;
             w.Show();
             return;
@@ -48,7 +50,7 @@ public partial class App : Application
         var hosts = Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts");
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HostSwitch");
         var svc = new HostSwitchService(new PhysicalFileSystem(), hosts, data);
-        var main = new MainWindow(svc, smoke: false);
+        var main = new MainWindow(svc, smokeDir: null);
         MainWindow = main;
         main.Show();
     }
