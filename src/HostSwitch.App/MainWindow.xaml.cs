@@ -92,12 +92,15 @@ public partial class MainWindow : Window
                 // 그래서 관리자 권한으로 hosts에 쓰기 전에 무엇이 바뀌는지 보여 주고 묻는다.
                 var want = HostsRenderer.Render(_entries);
                 var have = doc.BlockLines();
-                var add = want.Except(have).Take(10).Select(l => "  + " + l.Replace('\t', ' '));
-                var drop = have.Except(want).Take(10).Select(l => "  − " + l.Replace('\t', ' '));
-                var diff = string.Join("\n", add.Concat(drop));
+                var addAll = want.Except(have).ToList();
+                var dropAll = have.Except(want).ToList();
+                static IEnumerable<string> Shown(List<string> l, string mark) =>
+                    l.Take(10).Select(x => $"  {mark} {x.Replace('\t', ' ')}").Concat(l.Count > 10 ? [$"  … 외 {l.Count - 10}줄"] : []);
+                var diff = (addAll.Count + dropAll.Count == 0 ? "" : $"생길 줄 {addAll.Count}개 · 없어질 줄 {dropAll.Count}개\n")
+                    + string.Join("\n", Shown(addAll, "+").Concat(Shown(dropAll, "−")));
                 if (Ask("hosts 파일의 HostSwitch 구역이 앱 목록과 다릅니다(구역을 손으로 고쳤거나 빼 둔 경우).\n\n"
                     + (diff.Length > 0 ? diff : "  (줄 순서만 다름)")
-                    + "\n\n목록대로 hosts를 맞출까요?\n[아니요]를 누르면 hosts는 그대로 두고, 다음에 목록을 바꿀 때 맞춥니다.") == MessageBoxResult.Yes)
+                    + "\n\n목록대로 hosts를 맞출까요?\n[아니요]를 누르면 hosts는 그대로 둡니다. 목록에 모르는 줄이 있으면 먼저 지운 뒤 쓰세요 — 목록을 바꾸는 순간 목록 전체가 hosts에 쓰입니다.") == MessageBoxResult.Yes)
                     await CommitAsync(_entries, "hosts 구역을 목록대로 다시 맞췄습니다");
             }
         }
