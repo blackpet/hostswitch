@@ -726,14 +726,22 @@ public partial class MainWindow : Window
     {
         if (w.Content is not FrameworkElement el) return;
         el.UpdateLayout();
-        var (width, height) = (el.ActualWidth, el.ActualHeight);
+        var m = el.Margin;
+        var (width, height) = (el.ActualWidth + m.Left + m.Right, el.ActualHeight + m.Top + m.Bottom);
         const double scale = 1.5;
         var bg = w.TryFindResource("SolidBackgroundFillColorBaseBrush") as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.White;
         var dv = new System.Windows.Media.DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
             dc.DrawRectangle(bg, null, new Rect(0, 0, width, height));
-            dc.DrawRectangle(new System.Windows.Media.VisualBrush(el), null, new Rect(0, 0, width, height));
+            // VisualBrush는 기본으로 그려진 부분만 잘라 늘리므로, 요소 크기 그대로 그리게 한다.
+            var brush = new System.Windows.Media.VisualBrush(el)
+            {
+                ViewboxUnits = System.Windows.Media.BrushMappingMode.Absolute,
+                Viewbox = new Rect(0, 0, el.ActualWidth, el.ActualHeight),
+                Stretch = System.Windows.Media.Stretch.None,
+            };
+            dc.DrawRectangle(brush, null, new Rect(m.Left, m.Top, el.ActualWidth, el.ActualHeight));
         }
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
         bmp.Render(dv);
